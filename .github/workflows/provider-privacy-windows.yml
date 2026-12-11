@@ -3,6 +3,9 @@ on:
   push:
     branches: [provider-privacy]
   workflow_dispatch:
+concurrency:
+  group: provider-privacy-windows
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -32,6 +35,8 @@ jobs:
       - run: pnpm exec electron-builder --config config/electron-builder.config.cjs --win --x64 --publish never
         env:
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+      - name: Check the packaged privacy controls
+        run: node config/scripts/desktop-distribution/runtime-verification/check-packaged-privacy.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: orca-privacy-windows-x64

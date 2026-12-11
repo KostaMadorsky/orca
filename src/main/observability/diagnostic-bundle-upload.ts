@@ -14,9 +14,9 @@ export type DeleteBundleOptions = {
 }
 
 export async function uploadBundle(_opts: UploadBundleOptions): Promise<UploadBundleResult> {
-  throw new Error('Diagnostic uploads are disabled in the local-only build.')
+  throw new Error('Diagnostic uploads are disabled in Orca Privacy.')
 }
 
 export async function deleteBundle(_opts: DeleteBundleOptions): Promise<void> {
-  throw new Error('Remote diagnostics are disabled in the local-only build.')
+  throw new Error('Remote diagnostics are disabled in Orca Privacy.')
 }

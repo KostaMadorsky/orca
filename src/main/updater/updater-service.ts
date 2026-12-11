@@ -56,7 +56,7 @@ export function installRemoteServerUpdate(
   _runtimeId: string,
   _options?: RemoteServerUpdateInstallOptions
 ): RemoteServerUpdateInstallResult {
-  throw new Error('Updates are disabled in the local-only build.')
+  throw new Error('Updates are disabled in Orca Privacy.')
 }
 
 export function checkForUpdates(): void {}
@@ -82,7 +82,7 @@ export function isNativeUpdateInstallUnderWay(): boolean {
 export function applyTeamPolicyBeforeQuit(): void {}
 
 export async function getLinuxPackageInstallInstructions(): Promise<LinuxPackageInstallInstructions> {
-  throw new Error('Updates are disabled in the local-only build.')
+  throw new Error('Updates are disabled in Orca Privacy.')
 }
 
 export async function showLinuxPackage(): Promise<void> {}

@@ -18,7 +18,7 @@ export async function submitFeedback(
   return {
     ok: false,
     status: null,
-    error: 'Feedback uploads are disabled in the local-only build.'
+    error: 'Feedback uploads are disabled in Orca Privacy.'
   }
 }
 

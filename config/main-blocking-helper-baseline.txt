@@ -1345,7 +1345,6 @@
 2 src/main/startup/windows-startup/windows-renderer-runtime-files.ts
 1 src/main/startup/windows-startup/windows-std-handle-inheritance.ts
 6 src/main/startup/windows-startup/windows-user-data-acl.ts
-1 src/main/stats/collector.ts
 1 src/main/text-generation/agent-generation-request.ts
 1 src/main/text-generation/commit-message-text-generation.ts
 3 src/main/text-generation/execution/commit-message-agent-environment.ts

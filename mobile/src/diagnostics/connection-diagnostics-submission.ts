@@ -14,7 +14,7 @@ export async function submitConnectionDiagnostics(
   _submission: ConnectionDiagnosticsSubmission,
   _fetchImpl?: (url: string, init: RequestInit) => Promise<Response>
 ): Promise<ConnectionDiagnosticsSubmissionResult> {
-  return { ok: false, error: 'Diagnostic uploads are disabled in this build.' }
+  return { ok: false, error: 'diagnostic_upload_disabled' }
 }
 
 export function boundConnectionDiagnosticsReport(

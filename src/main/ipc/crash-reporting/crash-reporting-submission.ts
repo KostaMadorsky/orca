@@ -30,5 +30,5 @@ export async function submitCrashReport(
   _store: CrashReportStore,
   _args: CrashReportSubmitArgs
 ): Promise<CrashReportSubmitResult> {
-  return { ok: false, status: null, error: 'Crash uploads are disabled in the local-only build.' }
+  return { ok: false, status: null, error: 'Crash uploads are disabled in Orca Privacy.' }
 }

@@ -8,5 +8,5 @@ it('rejects submissions even when a caller supplies an endpoint', async () => {
       bundleSubmissionId: 'example',
       payload: 'example'
     })
-  ).rejects.toThrow('disabled in the local-only build')
+  ).rejects.toThrow('disabled in Orca Privacy')
 })
