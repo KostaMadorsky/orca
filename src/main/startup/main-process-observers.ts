@@ -15,13 +15,8 @@ import { holdPowerSaveBlocker } from '../power/power-save-blocker-hold'
 import { isKeepAwakeBlockedByTeam } from '../power/keep-awake-team-policy'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cloud-team-policy'
 import { onTeamFeatureBlockChanged } from '../orca-profiles/cloud-auth/active-team-capabilities'
-import { readDesktopAwayState } from '../notifications/desktop-away-state'
-import {
-  listCapableSharedControlSockets,
-  startDesktopPresenceReporter
-} from '../notifications/desktop-presence-reporter'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
-import { initTelemetry, track } from '../telemetry/client'
+import { track } from '../telemetry/client'
 import { setCodexTrustGrantTelemetry } from '../codex/trust/grants/codex-trust-grant-telemetry'
 import {
   setCodexServerLaunchTelemetry,
@@ -34,10 +29,6 @@ import { reportPreviousHangDetection } from '../hang-watchdog/previous-hang-dete
 import type { NativeHangTelemetry } from '../hang-watchdog/previous-native-hang-telemetry'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { mainProcessState as state } from './main-process-state'
-import { runAfterFirstWindowShown } from './main-window/first-window-deferral'
-
-const TELEMETRY_CLIENT_START_FALLBACK_MS = 15_000
-
 function feedWakeSignalClock(): () => void {
   const onResume = (): void => recordWakeSignal('resume')
   const onUnlock = (): void => recordWakeSignal('unlock-screen')
@@ -62,22 +53,6 @@ export function initializeMainProcessObservers(store: Store): void {
   installBackgroundRunAwakeHold(() =>
     isKeepAwakeBlockedByTeam() ? () => {} : holdPowerSaveBlocker('prevent-app-suspension')
   )
-  state.stopDesktopPresenceReporter = startDesktopPresenceReporter({
-    readAway: () => readDesktopAwayState(powerMonitor),
-    listTargets: listCapableSharedControlSockets,
-    subscribePowerEvents: ({ away, back }) => {
-      powerMonitor.on('suspend', away)
-      powerMonitor.on('lock-screen', away)
-      powerMonitor.on('resume', back)
-      powerMonitor.on('unlock-screen', back)
-      return () => {
-        powerMonitor.off('suspend', away)
-        powerMonitor.off('lock-screen', away)
-        powerMonitor.off('resume', back)
-        powerMonitor.off('unlock-screen', back)
-      }
-    }
-  })
   if (process.platform === 'linux') {
     // Chromium 156 lazily sends ext_idle_notifier_v1.get_idle_notification(5000) without calling
     // connection_->Flush(); warming up before window creation lets first-window Wayland traffic flush it.
@@ -125,11 +100,6 @@ export function initializeMainProcessObservers(store: Store): void {
     stopWslHostAgentAwake?.()
     stopWslHostAgentAwake = null
   }
-  // Initialize before IPC/renderers can track; the telemetry client gates dev/disabled cases itself.
-  // Load the SDK after first paint (#35752); headless serve and GPU failures never show a window.
-  initTelemetry(store, (start) =>
-    runAfterFirstWindowShown(start, TELEMETRY_CLIENT_START_FALLBACK_MS)
-  )
   const codexModesTracked = new Set<string>()
   setCodexServerLaunchTelemetry((mode, reason) => {
     const key = reason ? `${mode}:${reason}` : mode

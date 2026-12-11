@@ -217,6 +217,21 @@ function verifySkillsCliRuntime(outDir, artifactRoot = dirname(outDir), options 
   if (options.executeCommands === false) {
     return { closureFiles: closure.length, commands: 0 }
   }
+  const interfaces = require('node:os').networkInterfaces()
+  if (Object.values(interfaces).some((addresses) => addresses?.some((ip) => !ip.internal))) {
+    const entry = join(absoluteOutDir, 'cli', 'index.js')
+    const result = spawnSync(process.execPath, [entry, 'skills', 'list', '--json'], {
+      encoding: 'utf8',
+      timeout: CLI_COMMAND_TIMEOUT_MS
+    })
+    if (
+      result.status === 0 ||
+      !result.stderr?.includes('Run this Orca build inside a VM with networking disabled.')
+    ) {
+      throw new Error('The packaged CLI must refuse to start on a connected build host.')
+    }
+    return { closureFiles: closure.length, commands: 1 }
+  }
   const list = parseJson('skills list', runCli(absoluteOutDir, ['skills', 'list', '--json']))
   const topicNames = new Set(list.topics?.map((topic) => topic.name))
   for (const topic of ['orca-cli', 'orca-computer-use']) {

@@ -1,3 +1,7 @@
+# Orca local-only fork
+
+Use the **local-only** branch for the Windows desktop privacy changes. See the [offline setup and upstream update guide](docs/local-only/README.md) before launching it. The download links in the upstream README below point to upstream binaries.
+
 <h1 align="center">
   <a href="https://orca.dev"><img src="resources/build/icon.png" alt="Orca" width="64" valign="middle" /></a> Orca
 </h1>

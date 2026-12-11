@@ -22,11 +22,7 @@ import { UnpairedDeviceAuthThrottle } from '../mobile/unpaired-device-auth-throt
 import { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
 import { createServeNetworkSourceGuard } from './serve-network-source-policy'
 import { RuntimeRpcWebSocketDispatch } from './runtime-rpc-websocket-dispatch'
-import {
-  formatWsEndpoint,
-  WS_BIND_HOST_ALL_INTERFACES,
-  WS_BIND_HOST_LOOPBACK
-} from './runtime-rpc-pairing-types'
+import { formatWsEndpoint, WS_BIND_HOST_LOOPBACK } from './runtime-rpc-pairing-types'
 import {
   createRuntimeTransportMetadata,
   runtimeSocketDirs,
@@ -175,19 +171,8 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
     this.watchMetadataOwnership()
   }
 
-  // Default to loopback until explicit network pairing or a connected network-reach grant; local-only browser grants (STA-2370) and Relay-only phones (#36632) must never trigger reconnect exposure.
   protected resolveInitialWebSocketBindHost(): string {
-    if (this.pinnedBindHost) {
-      return this.pinnedBindHost
-    }
-    if (this.exposeNetworkByDefault) {
-      return WS_BIND_HOST_ALL_INTERFACES
-    }
-    const hasConnectedNetworkDevice =
-      this.deviceRegistry
-        ?.listDevices()
-        .some((device) => device.lastSeenAt > 0 && device.pairingReach === 'network') ?? false
-    return hasConnectedNetworkDevice ? WS_BIND_HOST_ALL_INTERFACES : WS_BIND_HOST_LOOPBACK
+    return WS_BIND_HOST_LOOPBACK
   }
 
   // Share WS construction/wiring between startup and pairing-time rebind.
@@ -204,7 +189,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
       throw new Error('WebSocket transport requires an initialized pairing identity')
     }
     const wsTransport = new WebSocketTransport({
-      host: options.host,
+      host: WS_BIND_HOST_LOOPBACK,
       port: options.port,
       staticRoot: this.webClientRoot,
       ...this.webSocketSourceGuardOption(),
@@ -226,10 +211,10 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
       this.detachWebSocketWiring = null
       throw error
     }
-    this.wsBoundHost = options.host
+    this.wsBoundHost = WS_BIND_HOST_LOOPBACK
     return {
       transport: wsTransport,
-      endpoint: formatWsEndpoint(options.host, wsTransport.resolvedPort)
+      endpoint: formatWsEndpoint(WS_BIND_HOST_LOOPBACK, wsTransport.resolvedPort)
     }
   }
 

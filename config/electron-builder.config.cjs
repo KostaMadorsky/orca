@@ -69,16 +69,7 @@ const {
   createUpdateManifestReleaseInfo
 } = require('./scripts/release/publication/update-manifest-release-info.cjs')
 const {
-  MOBILE_WEB_BUNDLE_DIR,
-  assertMobileWebBundleBuilt
-} = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-mobile-web-bundle.cjs')
-const {
-  verifyPackagedPluginResources,
-  verifyPackagedPluginTypings
-} = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-plugin-resources.cjs')
-const {
-  assertPackagedServeSelectionEntry,
-  assertPackagedWebClient
+  assertPackagedServeSelectionEntry
 } = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-serve-payload.cjs')
 const {
   assertBundledRipgrepInstalled,
@@ -93,11 +84,6 @@ const {
   assertPackagedWindowsRegistryAddon
 } = require('./scripts/native-build/windows/windows-registry-contract.cjs')
 const {
-  assertOrcadTemplateBuilt,
-  finalizePackagedOrcadTemplate,
-  orcadTemplateExtraResource,
-  orcadTemplateNodeModulesExtraResource,
-  orcadTemplateMacEntitlements,
   orcadTemplateMacSignIgnore
 } = require('./scripts/orcad-distribution/template/packaged-orcad-template.cjs')
 const {
@@ -182,22 +168,6 @@ const nativeChatVisualsResource = {
   from: 'resources/native-chat-visuals',
   to: 'native-chat-visuals'
 }
-// SSH deploy resolves process.resourcesPath/relay; extraResources keeps bundles on real disk.
-const relayExtraResource = {
-  from: 'out/relay',
-  to: 'relay'
-}
-// Bootstrap verifies/publishes immutable plugin bytes from ordinary directories.
-const bundledPluginResources = {
-  from: 'resources/plugins/launch',
-  to: 'plugins/launch'
-}
-// electron-builder always drops `*.d.ts` from app files, so `orca plugin types` reads these copies.
-const pluginAuthorTypingsResources = {
-  from: 'resources/plugins',
-  to: 'plugins',
-  filter: ['declarative/*.d.ts', 'types/*.d.ts']
-}
 // Packaged main/CLI/SSH/speech paths lack pnpm links; copy runtime closure so bare requires cannot fall through to checkout dependencies.
 // Ship the vendored 166KB emoji dataset used by worktree naming at the same runtime require path.
 const emojiShortcodeDatasetResource = {
@@ -230,12 +200,7 @@ const commonExtraResources = [
     to: 'bin',
     filter: ['journal-file-lock', 'journal-file-lock.exe']
   },
-  relayExtraResource,
-  orcadTemplateExtraResource,
-  orcadTemplateNodeModulesExtraResource,
   ...bundledRipgrepExtraResources,
-  bundledPluginResources,
-  pluginAuthorTypingsResources,
   skillFreshnessResources,
   ...agentBrowserSkillResources,
   nativeChatVisualsResource,
@@ -398,7 +363,9 @@ module.exports = {
     '!resources/skills/**',
     '!resources/native-chat-visuals/**',
     // extraResources already ships plugin bytes; exclude source duplicates.
-    '!resources/plugins/launch/**',
+    '!resources/plugins{,/**/*}',
+    '!out/mobile-web{,/**/*}',
+    '!out/renderer/web-index.html',
     // extraResources/afterPack copy pruned runtime deps to resources/node_modules; exclude node_modules from app.asar so CI does not duplicate unpruned deps.
     '!node_modules{,/**/*}',
     // CLI shim belongs beside resources/bin/orca.exe; unpacking source creates a second .cmd without its executable (#7351).
@@ -463,7 +430,6 @@ module.exports = {
     'out/main/session-search-worker-entry.js',
     'out/main/journal-sql-worker-entry.js',
     'out/main/journal-sql-reader-entry.js',
-    'out/main/plugin-host-entry.js',
     'out/main/browser-extension-native-host-supervisor-entry.js',
     'out/main/computer-sidecar.js',
     'out/main/parcel-watcher-process-entry.js',
@@ -475,7 +441,6 @@ module.exports = {
     'out/main/chunks/node-*.js',
     'out/main/chunks/!(*.js)',
     'out/renderer/**',
-    'out/mobile-web/**',
     'resources/**'
   ],
   artifactBuildCompleted: ({ file, arch }) => {
@@ -487,18 +452,16 @@ module.exports = {
   // so a test can point the guard at a scratch bundle instead of needing the repo's out/ built.
   beforePack: (
     context,
-    mobileWebBundleDir = MOBILE_WEB_BUNDLE_DIR,
+    _mobileWebBundleDir,
     ensureWaylandClipboard = ensureBundledWaylandClipboard,
-    orcadTemplateDir = join(__dirname, '..', orcadTemplateExtraResource.from),
+    _orcadTemplateDir,
     ensureProviderExec = ensureBundledProviderExec
   ) => {
     // The template is the server every SSH host gets, so a dark test template must never ship.
-    assertNotDarkBuild([join(__dirname, '..', 'out', 'main'), mobileWebBundleDir, orcadTemplateDir])
+    assertNotDarkBuild([join(__dirname, '..', 'out', 'main')])
     assertPackagedNativeVariantsInstalled(context.electronPlatformName, context.arch)
     assertBundledRipgrepInstalled()
     assertProcessHostOutputBuilt()
-    assertOrcadTemplateBuilt()
-    assertMobileWebBundleBuilt(mobileWebBundleDir)
     if (context.electronPlatformName === 'linux') {
       ensureWaylandClipboard(context.arch)
     }
@@ -703,16 +666,13 @@ module.exports = {
       )
     }
     // Validate real electron-builder output so broken extraResources mappings fail before shipping.
-    verifyPackagedPluginResources(resourcesDir)
-    verifyPackagedPluginTypings(resourcesDir)
-    assertPackagedWebClient(resourcesDir)
     assertPackagedServeSelectionEntry(resourcesDir)
     finalizePackagedRipgrep(resourcesDir)
     const agentBrowserDrivers = readdirSync(resourcesDir).filter((filename) =>
       filename.startsWith('agent-browser-')
     )
     // Each driver now comes from its own optional package, which a host-only install skips.
-    if (agentBrowserDrivers.length === 0) {
+    if (context.electronPlatformName !== 'win32' && agentBrowserDrivers.length === 0) {
       throw new Error(
         `No agent-browser driver in ${resourcesDir}; install with --cpu/--os for the target`
       )
@@ -730,21 +690,8 @@ module.exports = {
         )
       }
     }
-    const { signedDarwinRipgrep } = await finalizePackagedOrcadTemplate(resourcesDir, {
-      platform: context.electronPlatformName,
-      signMacBinary: (path) =>
-        signMacStandaloneHelper(
-          path,
-          'orcad template binary',
-          context.packager,
-          orcadTemplateMacEntitlements(
-            path,
-            resolve(__dirname, '../resources/build/entitlements.mac.plist')
-          )
-        )
-    })
     // Local builds without an orcad template still need signed darwin ripgrep (ignored by outer app signIgnore).
-    if (context.electronPlatformName === 'darwin' && !signedDarwinRipgrep) {
+    if (context.electronPlatformName === 'darwin') {
       for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
         const rgPath = join(resourcesDir, 'ripgrep', rgArch, 'rg')
         if (existsSync(rgPath)) {
@@ -866,14 +813,6 @@ module.exports = {
       {
         from: 'native/windows-agent-hook/.build/orca-agent-hook.exe',
         to: 'bin/orca-agent-hook.exe'
-      },
-      {
-        from: 'node_modules/@agent-browser/cli-win32-x64-msvc/bin/agent-browser.exe',
-        to: 'agent-browser-win32-x64.exe'
-      },
-      {
-        from: 'native/computer-use-windows/runtime.ps1',
-        to: 'computer-use-windows/runtime.ps1'
       },
       featureWallResources
     ]

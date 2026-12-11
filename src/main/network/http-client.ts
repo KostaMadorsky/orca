@@ -23,19 +23,24 @@ export type MainHttpClient = {
   partitionSession?(partition: string): Session
 }
 
-const nodeHttpClient: MainHttpClient = {
-  fetch: (url, init) => globalThis.fetch(url, init),
+const localHttpClient: MainHttpClient = {
+  async fetch(url, init) {
+    const target = new URL(url)
+    if (
+      !['http:', 'https:'].includes(target.protocol) ||
+      !['127.0.0.1', '[::1]'].includes(target.hostname)
+    ) {
+      throw new Error('Local-only requests require a numeric loopback address.')
+    }
+    return globalThis.fetch(target.href, { ...init, redirect: 'error' })
+  },
   proxySession: () => null
 }
 
-let current: MainHttpClient = nodeHttpClient
-
-export function setMainHttpClient(client: MainHttpClient | null): void {
-  current = client ?? nodeHttpClient
-}
+export function setMainHttpClient(_client: MainHttpClient | null): void {}
 
 export function getMainHttpClient(): MainHttpClient {
-  return current
+  return localHttpClient
 }
 
 export function requirePartitionSession(partition: string, providerLabel: string): Session {

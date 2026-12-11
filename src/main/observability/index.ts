@@ -1,7 +1,3 @@
-// Keep diagnostics isolated from product telemetry, including duplicated CI detection.
-// DNT/ORCA_TELEMETRY_DISABLED disable uploads but retain local logs;
-// ORCA_DIAGNOSTICS_DISABLED and CI disable both.
-
 import {
   createLocalFileSink,
   DEFAULT_MAX_FILES,
@@ -26,17 +22,6 @@ import { setActiveSink, startSpan } from './tracer'
 import { setSecurePathHardeningReporter } from '../../shared/secure-storage/secure-path-hardening-report'
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 
-const CI_ENV_VARS = [
-  'CI',
-  'GITHUB_ACTIONS',
-  'GITLAB_CI',
-  'CIRCLECI',
-  'TRAVIS',
-  'BUILDKITE',
-  'JENKINS_URL',
-  'TEAMCITY_VERSION'
-] as const
-
 export type ObservabilityConsent = {
   readonly localFileEnabled: boolean
   readonly bundleEnabled: boolean
@@ -47,51 +32,11 @@ export type ObservabilityConsent = {
     | 'ci'
 }
 
-function envOn(name: string): boolean {
-  const v = process.env[name]
-  if (!v) {
-    return false
-  }
-  const norm = v.trim().toLowerCase()
-  return norm === '1' || norm === 'true'
-}
-
-function inCI(): boolean {
-  return CI_ENV_VARS.some((v) => process.env[v] !== undefined && process.env[v] !== '')
-}
-
 export function resolveObservabilityConsent(): ObservabilityConsent {
-  const dnt = envOn('DO_NOT_TRACK')
-  const orcaDisabled = envOn('ORCA_TELEMETRY_DISABLED')
-  const diagnosticsDisabled = envOn('ORCA_DIAGNOSTICS_DISABLED')
-  const ci = inCI()
-
-  if (ci) {
-    return {
-      localFileEnabled: false,
-      bundleEnabled: false,
-      disabledReason: 'ci'
-    }
-  }
-  if (diagnosticsDisabled) {
-    return {
-      localFileEnabled: false,
-      bundleEnabled: false,
-      disabledReason: 'orca_diagnostics_disabled'
-    }
-  }
-  if (dnt || orcaDisabled) {
-    // DNT gates network traffic; local files remain on this machine.
-    return {
-      localFileEnabled: true,
-      bundleEnabled: false,
-      disabledReason: dnt ? 'do_not_track' : 'orca_telemetry_disabled'
-    }
-  }
-
   return {
-    localFileEnabled: true,
-    bundleEnabled: true
+    localFileEnabled: false,
+    bundleEnabled: false,
+    disabledReason: 'orca_diagnostics_disabled'
   }
 }
 

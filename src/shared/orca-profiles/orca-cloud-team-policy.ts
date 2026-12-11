@@ -49,7 +49,10 @@ export function isOrcaCloudTeamFeatureBlocked(
   auth: OrcaProfileAuthStatus | null,
   flag: OrcaCloudTeamFeatureFlag
 ): boolean {
-  return getOrcaCloudTeamCapabilities(auth)?.flags[flag] === false
+  return (
+    flag !== ORCA_CLOUD_TEAM_POLICY_FLAGS.keepAwake ||
+    getOrcaCloudTeamCapabilities(auth)?.flags[flag] === false
+  )
 }
 
 export function getOrcaCloudTeamCapabilities(

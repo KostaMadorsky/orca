@@ -2,7 +2,6 @@ import { ipcMain } from 'electron'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import type { DesktopPairingNotification } from '../../shared/remote-runtime/pairing/desktop-pairing-notification'
 import type { MobileRelayStatusDetail } from '../../shared/remote-runtime/relay/mobile-relay-status'
-import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 
 const LAZY_MOBILE_CHANNELS = [
   'mobile:listNetworkInterfaces',
@@ -19,7 +18,7 @@ const LAZY_MOBILE_CHANNELS = [
 ] as const
 
 export function registerLazyMobileHandlers(
-  rpcServer: OrcaRuntimeRpcServer,
+  _rpcServer: OrcaRuntimeRpcServer,
   dependencies: {
     getRelayStatus: () => MobileRelayStatusDetail
     consumePendingUnpairedDeviceAuthFailure: (webContentsId: number) => boolean
@@ -38,8 +37,16 @@ export function registerLazyMobileHandlers(
     }
     return dependencies.consumePendingPairingNotifications(event.sender.id)
   })
-  registerLazyIpcHandleGroup(LAZY_MOBILE_CHANNELS, async (ipc) => {
-    const { registerMobileHandlers } = await import('./mobile')
-    registerMobileHandlers(rpcServer, { getRelayStatus: dependencies.getRelayStatus }, ipc)
-  })
+  for (const channel of LAZY_MOBILE_CHANNELS) {
+    ipcMain.handle(channel, () => {
+      if (
+        channel === 'mobile:listNetworkInterfaces' ||
+        channel === 'mobile:listDevices' ||
+        channel === 'mobile:listRuntimeAccessGrants'
+      )
+        return []
+      if (channel === 'mobile:getRelayStatus') return dependencies.getRelayStatus()
+      throw new Error('Mobile pairing is disabled in the local-only build.')
+    })
+  }
 }

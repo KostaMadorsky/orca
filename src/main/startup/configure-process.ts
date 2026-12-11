@@ -73,6 +73,9 @@ export function shouldDisableHttp2ForElectronNetworking(
 export function configureElectronNetworkCompatibility(
   options: NetworkCompatibilityOptions = {}
 ): void {
+  app.commandLine.appendSwitch('disable-background-networking')
+  app.commandLine.appendSwitch('disable-component-update')
+  app.commandLine.appendSwitch('no-proxy-server')
   installBestEffortSocketTypeOfService()
   declineBackgroundClientCertificates(app)
   if (!shouldDisableHttp2ForElectronNetworking(options)) {

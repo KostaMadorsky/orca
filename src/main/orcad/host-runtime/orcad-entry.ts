@@ -1,3 +1,4 @@
+import '../../../shared/network/require-offline-network'
 import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
 import { resolveUserDataPath } from './orcad-app-paths'

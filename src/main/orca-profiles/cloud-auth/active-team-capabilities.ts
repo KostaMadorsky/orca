@@ -1,5 +1,6 @@
 import type { OrcaCloudCapabilities } from '../../../shared/orca-profiles/orca-cloud-capabilities'
 import {
+  ORCA_CLOUD_TEAM_POLICY_FLAGS,
   getGoverningTeamCapabilities,
   type OrcaCloudTeamFeatureFlag
 } from '../../../shared/orca-profiles/orca-cloud-team-policy'
@@ -169,7 +170,7 @@ export function getActiveManagedOfflineGraceExpiryAt(now = Date.now()): number |
 }
 
 export function isTeamFeatureBlocked(flag: OrcaCloudTeamFeatureFlag): boolean {
-  if (isActiveManagedAuthBlocked()) {
+  if (flag !== ORCA_CLOUD_TEAM_POLICY_FLAGS.keepAwake || isActiveManagedAuthBlocked()) {
     return true
   }
   return getActiveTeamCapabilities()?.flags[flag] === false
