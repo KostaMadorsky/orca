@@ -1,10 +1,5 @@
 import { app, powerMonitor } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
-import type { UsageWorktreeHistory } from '../usage/worktree-attribution/usage-worktree-history'
-import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
-import { BackendSupervisor } from '../backend-desktop/backend-supervisor'
-import { provideHostUsageAnalytics } from '../usage/host-usage-analytics'
-import { BACKEND_PUBLIC_USAGE_METHOD } from '../../shared/backend/backend-service-contract'
 import { AgentAwakeService } from '../power/agent-awake-service'
 import { bindAgentAwakeToHookStatus } from '../power/agent-awake-hook-status-binding'
 import { normalizeComputerAwakeMode } from '../../shared/app-lifecycle/computer-awake-mode'
@@ -15,29 +10,12 @@ import { holdPowerSaveBlocker } from '../power/power-save-blocker-hold'
 import { isKeepAwakeBlockedByTeam } from '../power/keep-awake-team-policy'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../shared/orca-profiles/orca-cloud-team-policy'
 import { onTeamFeatureBlockChanged } from '../orca-profiles/cloud-auth/active-team-capabilities'
-import { readDesktopAwayState } from '../notifications/desktop-away-state'
-import {
-  listCapableSharedControlSockets,
-  startDesktopPresenceReporter
-} from '../notifications/desktop-presence-reporter'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
-import { initTelemetry, track } from '../telemetry/client'
-import { setCodexTrustGrantTelemetry } from '../codex/trust/grants/codex-trust-grant-telemetry'
-import {
-  setCodexServerLaunchTelemetry,
-  setCodexSharedServerProblemTelemetry,
-  type CodexSharedServerProblemReason
-} from '../codex/app-server/codex-server-launch-telemetry'
 import { initObservability } from '../observability/index'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
 import { reportPreviousHangDetection } from '../hang-watchdog/previous-hang-detection'
-import type { NativeHangTelemetry } from '../hang-watchdog/previous-native-hang-telemetry'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { mainProcessState as state } from './main-process-state'
-import { runAfterFirstWindowShown } from './main-window/first-window-deferral'
-
-const TELEMETRY_CLIENT_START_FALLBACK_MS = 15_000
-
 function feedWakeSignalClock(): () => void {
   const onResume = (): void => recordWakeSignal('resume')
   const onUnlock = (): void => recordWakeSignal('unlock-screen')
@@ -62,22 +40,6 @@ export function initializeMainProcessObservers(store: Store): void {
   installBackgroundRunAwakeHold(() =>
     isKeepAwakeBlockedByTeam() ? () => {} : holdPowerSaveBlocker('prevent-app-suspension')
   )
-  state.stopDesktopPresenceReporter = startDesktopPresenceReporter({
-    readAway: () => readDesktopAwayState(powerMonitor),
-    listTargets: listCapableSharedControlSockets,
-    subscribePowerEvents: ({ away, back }) => {
-      powerMonitor.on('suspend', away)
-      powerMonitor.on('lock-screen', away)
-      powerMonitor.on('resume', back)
-      powerMonitor.on('unlock-screen', back)
-      return () => {
-        powerMonitor.off('suspend', away)
-        powerMonitor.off('lock-screen', away)
-        powerMonitor.off('resume', back)
-        powerMonitor.off('unlock-screen', back)
-      }
-    }
-  })
   if (process.platform === 'linux') {
     // Chromium 156 lazily sends ext_idle_notifier_v1.get_idle_notification(5000) without calling
     // connection_->Flush(); warming up before window creation lets first-window Wayland traffic flush it.
@@ -125,48 +87,6 @@ export function initializeMainProcessObservers(store: Store): void {
     stopWslHostAgentAwake?.()
     stopWslHostAgentAwake = null
   }
-  // Initialize before IPC/renderers can track; the telemetry client gates dev/disabled cases itself.
-  // Load the SDK after first paint (#35752); headless serve and GPU failures never show a window.
-  initTelemetry(store, (start) =>
-    runAfterFirstWindowShown(start, TELEMETRY_CLIENT_START_FALLBACK_MS)
-  )
-  const codexModesTracked = new Set<string>()
-  setCodexServerLaunchTelemetry((mode, reason) => {
-    const key = reason ? `${mode}:${reason}` : mode
-    if (
-      !codexModesTracked.has(key) &&
-      track('codex_server_launched', reason ? { mode, reason } : { mode })
-    ) {
-      codexModesTracked.add(key)
-    }
-  })
-  const codexProblemsTracked = new Set<CodexSharedServerProblemReason>()
-  setCodexSharedServerProblemTelemetry((reason) => {
-    if (!codexProblemsTracked.has(reason) && track('codex_shared_server_problem', { reason })) {
-      codexProblemsTracked.add(reason)
-    }
-  })
-  const profileStateStartup = state.profileStateStartup
-  if (profileStateStartup) {
-    track('profile_state_authority_selected', {
-      backend: profileStateStartup.backend,
-      classification: profileStateStartup.classification,
-      authority_mode: 'sqlite-established',
-      runtime: profileStateStartup.runtime,
-      migrated: profileStateStartup.migrated
-    })
-  }
-  // Inject tracking because plain-Node CLI imports cannot load the telemetry client.
-  setCodexTrustGrantTelemetry(({ outcome, hostKind, lane, reason, errorClass, verifyClass }) => {
-    track('codex_trust_grant', {
-      outcome,
-      host_kind: hostKind,
-      lane,
-      ...(reason !== undefined ? { fallback_reason: reason } : {}),
-      ...(errorClass !== undefined ? { error_class: errorClass } : {}),
-      ...(verifyClass !== undefined ? { verify_class: verifyClass } : {})
-    })
-  })
   // Initialize the independent error-tracking sink before any IPC/runtime span; it enforces diagnostics/privacy gates internally.
   initObservability()
   recordDurableCrashBreadcrumb('main_process_lifecycle_started', {
@@ -197,40 +117,6 @@ export function initializeMainProcessObservers(store: Store): void {
         console.warn('[hang-watchdog] Failed to load unrecovered stall tracker:', error)
       })
   }
-  if (state.hangDetection) {
-    const marker = state.hangDetection
-    const report = (details: NativeHangTelemetry): void => {
-      track('main_thread_hang_detected', {
-        unresponsive_ms: Math.round(marker.unresponsiveMs),
-        self_recovered: marker.selfRecovered,
-        ...(marker.appVersion ? { detected_app_version: marker.appVersion } : {}),
-        ...details
-      })
-    }
-    if (process.platform === 'darwin') {
-      void import('../hang-watchdog/previous-native-hang-telemetry')
-        .then(({ readPreviousNativeHangTelemetry }) =>
-          readPreviousNativeHangTelemetry(getCanonicalUserDataPath(), marker)
-        )
-        .then(report, () => report({}))
-    } else {
-      report({})
-    }
-  }
 }
 
-/** The usage utility process stays a main-owned child; core supplies its worktree history. */
-export function startUsageBackend(usageWorktrees: UsageWorktreeHistory): {
-  claudeUsage: AutomationUsageClient
-  codexUsage: AutomationUsageClient
-} {
-  // Main owns the core here, serve mode included: never a runtime child, whatever the env switch says.
-  const backend = new BackendSupervisor(usageWorktrees, { role: 'usage' })
-  state.backend = backend
-  // Paired clients get a renderer's usage privileges, never the automation-only methods.
-  provideHostUsageAnalytics((call) => backend.callControl(BACKEND_PUBLIC_USAGE_METHOD, call))
-  return {
-    claudeUsage: backend.automationClient('claudeUsage'),
-    codexUsage: backend.automationClient('codexUsage')
-  }
-}
+export { createDisabledUsageClients as startUsageBackend } from '../usage/disabled-usage-clients'

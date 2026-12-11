@@ -46,13 +46,7 @@ import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { installHookStatusSessionTabsRepublish } from '../agent-hooks/runtime/hook-status-session-tabs-republish'
 import { installRepoMaintenanceIdleGate } from '../workspaces/catalog/repo-maintenance-idle-gate'
 import { recoverPendingSkillTransactionsLazy } from '../skills/transaction-state/lazy-skill-transaction-startup-recovery'
-import { initCohortClassifier } from '../telemetry/cohort-classifier'
-import { initOnboardingCohortClassifier } from '../telemetry/onboarding-cohort-classifier'
 import { StatsCollector } from '../stats/collector'
-import { UsageWorktreeHistory } from '../usage/worktree-attribution/usage-worktree-history'
-import { feedAgentSessionStats } from '../stats/agent-session-stats-feed'
-import { feedPRRefreshStats } from '../stats/pr-refresh-stats-feed'
-import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 
 export type DesktopCorePaths = {
   userData: string
@@ -70,7 +64,7 @@ export type DesktopCoreNative = {
   /** Power, presence, awake, telemetry and hang observers, started right after removal records load. */
   startObservers(): void
   getWorkingAgentCount(): number
-  startUsageBackend(history: UsageWorktreeHistory): {
+  startUsageBackend(): {
     claudeUsage: AutomationUsageClient
     codexUsage: AutomationUsageClient
   }
@@ -94,7 +88,7 @@ export type DesktopCoreComposition = {
   registerCleanup: (cleanup: () => void) => void
 }
 
-function startCoreObservers(core: DesktopCore, store: Store, deps: DesktopCoreComposition): void {
+function startCoreObservers(core: DesktopCore, deps: DesktopCoreComposition): void {
   const { native, paths } = deps
   core.uninstallRepoMaintenanceIdleGate = installRepoMaintenanceIdleGate({
     isQuitting: native.isQuitting,
@@ -125,18 +119,8 @@ function startCoreObservers(core: DesktopCore, store: Store, deps: DesktopCoreCo
       }
     })
     .catch((error) => console.warn('[skills] startup transaction recovery failed:', error))
-  // Hydrate repo count before IPC/window tracking; cohort classification reads it synchronously.
-  initCohortClassifier(store)
-  initOnboardingCohortClassifier(store)
   core.stats = new StatsCollector()
-  feedAgentSessionStats(core.stats, agentHookServer)
-  feedPRRefreshStats(core.stats, () => store.getRepos())
-  const usageWorktrees = new UsageWorktreeHistory(
-    store,
-    join(getCanonicalUserDataPath(), 'orca-usage-worktree-history.json')
-  )
-  core.usageWorktreeHistory = usageWorktrees
-  const usage = native.startUsageBackend(usageWorktrees)
+  const usage = native.startUsageBackend()
   core.claudeUsage = usage.claudeUsage
   core.codexUsage = usage.codexUsage
 }
@@ -215,7 +199,7 @@ export async function composeDesktopCore(
   // Load interrupted deletion records before listings so first paint shows Deleting.
   await prepareWorktreeRemovalsForStore(store)
   native.startObservers()
-  startCoreObservers(core, store, deps)
+  startCoreObservers(core, deps)
   await initializeMainProcessAccountServices(core, {
     store,
     homePath: paths.home,

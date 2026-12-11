@@ -12,117 +12,93 @@ import type {
 } from '../../shared/remote-runtime/host-catalog/remote-server-update'
 import type { ReleaseBuild, ReleaseChannel } from '../../shared/updater/release-channel'
 import type { ReleaseBuildListOptions } from './releases/updater-release-build-cache'
-import { UpdaterSetup, type UpdaterSetupOptions } from './lifecycle/updater-setup'
+import type { UpdaterSetupOptions } from './lifecycle/updater-setup'
 import type { UpdateInstallMode } from './lifecycle/updater-state'
-import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
-import { registerUpdaterService } from './updater-service-slot'
-
-const updater = new UpdaterSetup()
-setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
-registerUpdaterService({
-  getUpdateStatus: () => updater.getUpdateStatus(),
-  isQuittingForUpdate: () => updater.isQuittingForUpdate(),
-  isNativeUpdateInstallUnderWay: () => updater.isNativeUpdateInstallUnderWay(),
-  applyTeamPolicyBeforeQuit: () => updater.applyTeamPolicyBeforeQuit(),
-  applyAutomaticUpdatesSetting: () => updater.applyAutomaticUpdatesSetting()
-})
+import { app } from 'electron'
 
 export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMode {
-  return updater.resolveUpdateInstallMode(isServeMode)
+  return isServeMode ? 'unsupported-headless-serve' : 'interactive'
 }
 
 export function getUpdateStatus(): UpdateStatus {
-  return updater.getUpdateStatus()
+  return { state: 'idle' }
 }
 
 export function getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
-  return updater.getRemoteServerUpdateSupport()
+  return {
+    installMode: 'unsupported-headless-serve',
+    automatic: false,
+    reason: 'disabled-by-host-policy'
+  }
 }
 
 export function getRemoteServerUpdaterSnapshot(runtimeId: string): RemoteServerUpdaterSnapshot {
-  return updater.getRemoteServerUpdaterSnapshot(runtimeId)
+  return {
+    appVersion: app.getVersion(),
+    runtimeId,
+    support: getRemoteServerUpdateSupport(),
+    status: getUpdateStatus()
+  }
 }
 
 export function checkForRemoteServerUpdate(
   runtimeId: string,
-  options?: UpdateCheckOptions
+  _options?: UpdateCheckOptions
 ): RemoteServerUpdaterSnapshot {
-  return updater.checkForRemoteServerUpdate(runtimeId, options)
+  return getRemoteServerUpdaterSnapshot(runtimeId)
 }
 
 export function downloadRemoteServerUpdate(runtimeId: string): RemoteServerUpdaterSnapshot {
-  return updater.downloadRemoteServerUpdate(runtimeId)
+  return getRemoteServerUpdaterSnapshot(runtimeId)
 }
 
 export function installRemoteServerUpdate(
-  runtimeId: string,
-  options?: RemoteServerUpdateInstallOptions
+  _runtimeId: string,
+  _options?: RemoteServerUpdateInstallOptions
 ): RemoteServerUpdateInstallResult {
-  return updater.installRemoteServerUpdate(runtimeId, options)
+  throw new Error('Updates are disabled in the local-only build.')
 }
 
-export function checkForUpdates(): void {
-  updater.checkForUpdates()
-}
+export function checkForUpdates(): void {}
 
-export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
-  updater.checkForUpdatesFromMenu(options)
-}
+export function checkForUpdatesFromMenu(_options?: UpdateCheckOptions): void {}
 
-export function applyAutomaticUpdatesSetting(): void {
-  updater.applyAutomaticUpdatesSetting()
-}
+export function applyAutomaticUpdatesSetting(): void {}
 
-export function downloadUpdate(): void {
-  updater.downloadUpdate()
-}
+export function downloadUpdate(): void {}
 
-export function quitAndInstall(): void {
-  updater.quitAndInstall('manual')
-}
+export function quitAndInstall(): void {}
 
-export function snoozeRequiredUpdate(): Promise<void> {
-  return updater.snoozeRequiredUpdate()
-}
+export async function snoozeRequiredUpdate(): Promise<void> {}
 
 export function isQuittingForUpdate(): boolean {
-  return updater.isQuittingForUpdate()
+  return false
 }
 
 export function isNativeUpdateInstallUnderWay(): boolean {
-  return updater.isNativeUpdateInstallUnderWay()
+  return false
 }
 
-export function applyTeamPolicyBeforeQuit(): void {
-  updater.applyTeamPolicyBeforeQuit()
-}
+export function applyTeamPolicyBeforeQuit(): void {}
 
 export async function getLinuxPackageInstallInstructions(): Promise<LinuxPackageInstallInstructions> {
-  return updater.getLinuxPackageInstallInstructions()
+  throw new Error('Updates are disabled in the local-only build.')
 }
 
-export async function showLinuxPackage(): Promise<void> {
-  return updater.showLinuxPackage()
-}
+export async function showLinuxPackage(): Promise<void> {}
 
 export async function listAvailableReleaseBuilds(
-  channel: ReleaseChannel,
-  options?: ReleaseBuildListOptions
+  _channel: ReleaseChannel,
+  _options?: ReleaseBuildListOptions
 ): Promise<ReleaseBuild[]> {
-  return updater.listAvailableReleaseBuilds(channel, options)
+  return []
 }
 
-export function dismissNudge(): void {
-  updater.dismissNudge()
-}
+export function dismissNudge(): void {}
 
-export function dismissAvailableUpdate(): void {
-  updater.dismissAvailableUpdate()
-}
+export function dismissAvailableUpdate(): void {}
 
 export function setupAutoUpdater(
-  mainWindow: BrowserWindow | null,
-  opts?: UpdaterSetupOptions
-): void {
-  updater.setupAutoUpdater(mainWindow, opts)
-}
+  _mainWindow: BrowserWindow | null,
+  _opts?: UpdaterSetupOptions
+): void {}

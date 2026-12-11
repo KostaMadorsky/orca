@@ -1,0 +1,41 @@
+name: Build Orca Privacy for Windows
+on:
+  push:
+    branches: [provider-privacy]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    if: github.repository == 'KostaMadorsky/orca'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      EXPO_NO_TELEMETRY: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - run: pnpm build:release
+      - run: pnpm ensure:electron-runtime
+      - run: pnpm exec electron-builder --config config/electron-builder.config.cjs --win --x64 --publish never
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-privacy-windows-x64
+          path: dist/orca-windows-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

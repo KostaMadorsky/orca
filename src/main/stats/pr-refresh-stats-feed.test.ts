@@ -2,24 +2,19 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { BackendServiceCleanup } from '../backend/service-composition'
 import { runHostedPRRead } from '../github/pull-requests/refresh/pr-refresh-coordinator'
 import { startOrcadStats } from '../orcad/host-runtime/orcad-stats'
 
 describe('headless PR refresh stats feed', () => {
   const dirs: string[] = []
-  const cleanups: BackendServiceCleanup[] = []
 
   afterEach(async () => {
-    for (const cleanup of cleanups.splice(0).toReversed()) {
-      await cleanup({ failed: false })
-    }
     for (const dir of dirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  it('counts registered background PR discoveries once per URL on headless hosts and unsubscribes on cleanup', async () => {
+  it('does not count background PR discoveries on headless hosts', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orca-orcad-stats-'))
     dirs.push(dir)
     const repos = [
@@ -31,15 +26,7 @@ describe('headless PR refresh stats feed', () => {
         addedAt: 1
       }
     ]
-    const stats = startOrcadStats(
-      dir,
-      {
-        subscribeEnrichedStatus: () => () => {},
-        subscribePaneStatusClear: () => () => {}
-      },
-      (cleanup) => cleanups.push(cleanup),
-      { getRepos: () => repos }
-    )
+    const stats = startOrcadStats()
 
     const pr = {
       number: 42,
@@ -74,16 +61,13 @@ describe('headless PR refresh stats feed', () => {
         fetchedAt: 3
       })
     )
-    expect(stats.getSummary().totalPRsCreated).toBe(1)
+    expect(stats.getSummary().totalPRsCreated).toBe(0)
 
-    for (const cleanup of cleanups.splice(0).toReversed()) {
-      await cleanup({ failed: false })
-    }
     await runHostedPRRead(candidate, async () => ({
       kind: 'found',
       pr: { ...pr, number: 44, url: 'https://github.com/stablyai/orca/pull/44' },
       fetchedAt: 4
     }))
-    expect(stats.getSummary().totalPRsCreated).toBe(1)
+    expect(stats.getSummary().totalPRsCreated).toBe(0)
   })
 })
