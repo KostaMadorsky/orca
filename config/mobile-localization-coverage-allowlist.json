@@ -205,8 +205,8 @@
   {
     "filePath": "mobile/src/diagnostics/connection-diagnostics-submission.ts",
     "kind": "object-property:error",
-    "text": "status",
-    "dynamic": true,
+    "text": "diagnostic_upload_disabled",
+    "dynamic": false,
     "count": 1
   },
   {

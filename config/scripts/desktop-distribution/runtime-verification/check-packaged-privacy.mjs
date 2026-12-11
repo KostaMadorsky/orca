@@ -34,10 +34,10 @@ await new Promise((resolveClose) => probe.close(resolveClose))
 const child = spawn(
   join(build, 'Orca.exe'),
   [
-    '--user-data-dir=' + profile,
-    '--log-net-log=' + log,
+    `--user-data-dir=${profile}`,
+    `--log-net-log=${log}`,
     '--remote-debugging-address=127.0.0.1',
-    '--remote-debugging-port=' + port
+    `--remote-debugging-port=${port}`
   ],
   { windowsHide: true, env: { ...process.env, ORCA_BACKGROUND_LAUNCH: '1' }, stdio: 'inherit' }
 )
@@ -47,9 +47,11 @@ try {
   const deadline = Date.now() + 120_000
   while (!browser && Date.now() < deadline && child.exitCode === null) {
     try {
-      browser = await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 3000 })
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 3000 })
     } catch {}
-    if (!browser) await delay(500)
+    if (!browser) {
+      await delay(500)
+    }
   }
   assert(browser, 'Packaged Orca did not start its debugging endpoint')
   let page
@@ -63,7 +65,9 @@ try {
         break
       }
     }
-    if (!page) await delay(500)
+    if (!page) {
+      await delay(500)
+    }
   }
   assert(page, 'Packaged Orca did not finish registering the desktop privacy controls')
   const result = await page.evaluate(async () => {
@@ -105,5 +109,7 @@ try {
   console.log('Packaged privacy controls, Chromium startup traffic and profile files checked.')
 } finally {
   await browser?.close().catch(() => {})
-  if (child.exitCode === null) child.kill()
+  if (child.exitCode === null) {
+    child.kill()
+  }
 }
