@@ -212,12 +212,15 @@ export const electronViteConfig: UserConfig = {
           {
             name: 'orca-local-only-runtime',
             buildEnd(error) {
-              if (error) return
+              if (error) {
+                return
+              }
               const forbidden =
                 /(?:\/node_modules\/posthog-node\/|\/telemetry\/posthog-transport\.ts$|\/plugins\/contributions\/plugin-language-pack-registry\.ts$)/
               for (const id of this.getModuleIds()) {
-                if (forbidden.test(id.replaceAll('\\', '/')))
-                  this.error('Local-only build includes ' + id)
+                if (forbidden.test(id.replaceAll('\\', '/'))) {
+                  this.error(`Local-only build includes ${id}`)
+                }
               }
             }
           }

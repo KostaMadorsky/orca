@@ -241,7 +241,9 @@ export class LoadedCohortMigrationOperations {
     _fileExistedOnLoad: boolean,
     _assignOnboardingAgentSurfaceCohort?: () => OnboardingAgentSurfaceCohort
   ): PersistedState {
-    if (!state.settings?.telemetry) return state
+    if (!state.settings?.telemetry) {
+      return state
+    }
     this.runtime.loadNeedsSave = true
     const settings = { ...state.settings }
     delete settings.telemetry

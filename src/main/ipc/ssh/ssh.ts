@@ -13,8 +13,12 @@ export async function registerSshHandlers(
   for (const channel of SSH_APPLICATION_REQUESTS) {
     ipcMain.removeHandler(channel)
     ipcMain.handle(channel, () => {
-      if (channel === 'ssh:listRemovedTargetLabels') return {}
-      if (channel.startsWith('ssh:list')) return []
+      if (channel === 'ssh:listRemovedTargetLabels') {
+        return {}
+      }
+      if (channel.startsWith('ssh:list')) {
+        return []
+      }
       throw new Error('SSH is disabled in the local-only build.')
     })
   }

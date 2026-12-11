@@ -4,7 +4,7 @@ Use the `local-only` branch for the privacy changes. The `main` branch and upstr
 
 ## Build
 
-Use a clean build environment with Node 24, pnpm and Bun at the versions pinned by the repository, Python, and the Windows C++ build tools. Package downloads require network access during this phase. Keep the build environment separate from the guest used for inference. See the [upstream build instructions](../../.github/CONTRIBUTING.md#local-setup).
+Use a clean build environment with Node 24, pnpm and Bun at the versions pinned by the repository, Python, Visual Studio's Desktop development with C++ workload and Windows SDK, and Rust with the Windows MSVC target. Package downloads require network access during this phase. Keep the build environment separate from the guest used for inference. See the [upstream build instructions](../../.github/CONTRIBUTING.md#local-setup).
 
 ```powershell
 pnpm install --frozen-lockfile

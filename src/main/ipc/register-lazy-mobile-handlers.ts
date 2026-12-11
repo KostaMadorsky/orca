@@ -43,9 +43,12 @@ export function registerLazyMobileHandlers(
         channel === 'mobile:listNetworkInterfaces' ||
         channel === 'mobile:listDevices' ||
         channel === 'mobile:listRuntimeAccessGrants'
-      )
+      ) {
         return []
-      if (channel === 'mobile:getRelayStatus') return dependencies.getRelayStatus()
+      }
+      if (channel === 'mobile:getRelayStatus') {
+        return dependencies.getRelayStatus()
+      }
       throw new Error('Mobile pairing is disabled in the local-only build.')
     })
   }
